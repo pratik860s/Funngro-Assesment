@@ -1,0 +1,13 @@
+First, I'd search the code for every write to a wallet balance, such as withdrawals, refunds, rewards and admin fixes. Each one should also add a ledger row in the same transaction.
+
+I wouldn't add a notification call in each of those places. Instead, one small worker would watch the ledger using a MongoDB change stream. A change stream only shows committed writes, so nobody hears about a debit that was rolled back. The worker saves its resume token, so a restart misses nothing. It also uses the ledger row id, so no alert is sent twice.
+
+
+
+Done carelessly, this could break things:
+
+A notification sent inside a transaction can repeat when the transaction retries, or announce a change that was rolled back.
+A slow notification service makes withdrawals slow. Timeouts then trigger app retries and double withdrawals.
+An error in the notification code can make the withdrawal itself fail.
+If one code path skips the ledger, its balance changes are never announced.
+Messages could leak bank details.
